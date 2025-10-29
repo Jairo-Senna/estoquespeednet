@@ -1,0 +1,2319 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Speednet Gestão</title>
+    
+    <!-- SDK do Firebase (Versão 'compat' para sintaxe mais simples) -->
+    <script src="https://www.gstatic.com/firebasejs/9.15.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.15.0/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.15.0/firebase-firestore-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.15.0/firebase-storage-compat.js"></script>
+
+    <!-- (Passo 5) Biblioteca de Gráficos Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <!-- Nosso CSS (Todo o estilo está aqui dentro) -->
+    <style>
+        /* :root define variáveis globais */
+        :root {
+            /* Tema Claro (Padrão) */
+            --cor-fundo: #f4f7f6;
+            --cor-fundo-container: #ffffff;
+            --cor-texto: #333;
+            --cor-primaria: #007bff;
+            --cor-primaria-hover: #0056b3;
+            --cor-borda: #ddd;
+            --sombra: 0 2px 4px rgba(0,0,0,0.1);
+        }
+
+        /* Atributo 'data-theme' no <html> vai controlar o tema */
+        [data-theme="dark"] {
+            --cor-fundo: #121212;
+            --cor-fundo-container: #1e1e1e;
+            --cor-texto: #f1f1f1;
+            --cor-primaria: #00aaff;
+            --cor-primaria-hover: #0077cc;
+            --cor-borda: #444;
+            --sombra: 0 2px 4px rgba(0,0,0,0.3);
+        }
+
+        /* Reset básico e configurações globais */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        }
+
+        body {
+            background-color: var(--cor-fundo);
+            color: var(--cor-texto);
+            line-height: 1.6;
+            transition: background-color 0.3s, color 0.3s;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        /* Cabeçalho */
+        .main-header {
+            background-color: var(--cor-fundo-container);
+            border-bottom: 1px solid var(--cor-borda);
+            box-shadow: var(--sombra);
+        }
+        .main-header .container {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .main-header h1 {
+            font-size: 1.5rem;
+            color: var(--cor-primaria);
+        }
+
+        /* Navegação */
+        #main-nav {
+            display: flex;
+            align-items: center;
+        }
+        #main-nav ul {
+            list-style: none;
+            display: flex;
+        }
+        #main-nav li {
+            margin-left: 15px;
+        }
+        #main-nav a {
+            text-decoration: none;
+            color: var(--cor-texto);
+            font-weight: 500;
+            padding: 5px;
+            transition: color 0.2s;
+        }
+        #main-nav a:hover {
+            color: var(--cor-primaria);
+        }
+
+        /* Conteúdo Principal */
+        #app-content {
+            background-color: var(--cor-fundo-container);
+            margin-top: 20px;
+            border-radius: 8px;
+            box-shadow: var(--sombra);
+            min-height: 70vh; /* Altura mínima para o conteúdo */
+            padding: 20px;
+        }
+
+        /* Rodapé */
+        .main-footer {
+            text-align: center;
+            margin-top: 20px;
+            font-size: 0.9rem;
+            color: #888;
+        }
+
+        /* Classes utilitárias */
+        .hidden {
+            display: none !important; /* Usado para esconder elementos via JS */
+        }
+        .visually-hidden {
+            opacity: 0.3;
+            pointer-events: none;
+        }
+
+        /* Botões */
+        button, .btn {
+            padding: 10px 15px;
+            background-color: var(--cor-primaria);
+            color: #fff;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 1rem;
+            transition: background-color 0.2s;
+            text-decoration: none;
+            display: inline-block;
+        }
+        button:hover, .btn:hover {
+            background-color: var(--cor-primaria-hover);
+        }
+        button:disabled {
+            background-color: #aaa;
+            cursor: not-allowed;
+        }
+
+        #theme-toggle {
+            background-color: transparent;
+            color: var(--cor-texto);
+            border: 1px solid var(--cor-borda);
+            margin-left: 15px;
+        }
+        #theme-toggle:hover {
+            background-color: var(--cor-fundo);
+        }
+
+        /* --- Estilos de Login (Passo 2) --- */
+        .auth-container {
+            max-width: 400px;
+            margin: 40px auto;
+            padding: 30px;
+            background-color: var(--cor-fundo);
+            border: 1px solid var(--cor-borda);
+            border-radius: 8px;
+            box-shadow: var(--sombra);
+        }
+        .auth-container h2 {
+            text-align: center;
+            margin-bottom: 20px;
+            color: var(--cor-primaria);
+        }
+        
+        .form-group {
+            margin-bottom: 15px;
+        }
+        .form-group label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: 500;
+        }
+        .form-group input,
+        .form-group select,
+        .form-group textarea {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid var(--cor-borda);
+            border-radius: 5px;
+            background-color: var(--cor-fundo-container);
+            color: var(--cor-texto);
+        }
+        /* (NOVO) Estilo para input[type=search] */
+        input[type="search"] {
+            -webkit-appearance: none; /* Remove aparência nativa do Safari */
+            appearance: none;
+        }
+
+        /* Grid de formulário */
+        .form-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+        }
+        @media (max-width: 600px) {
+            .form-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .auth-container button {
+            width: 100%;
+            padding: 12px;
+            font-size: 1.1rem;
+        }
+
+        /* Mensagem de Erro */
+        #auth-error {
+            color: #dc3545; /* Vermelho */
+            background-color: rgba(220, 53, 69, 0.1);
+            border: 1px solid rgba(220, 53, 69, 0.3);
+            padding: 10px;
+            border-radius: 5px;
+            margin-bottom: 15px;
+            text-align: center;
+        }
+
+        /* Links para alternar (Login/Registro) */
+        .switch-link {
+            text-align: center;
+            margin-top: 20px;
+        }
+        .switch-link a {
+            color: var(--cor-primaria);
+            text-decoration: none;
+            font-weight: 500;
+            cursor: pointer;
+        }
+        .switch-link a:hover {
+            text-decoration: underline;
+        }
+
+        /* --- Estilos do Modal (Passo 3) --- */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.6);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+        .modal-content {
+            background-color: var(--cor-fundo-container);
+            padding: 30px;
+            border-radius: 8px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.3);
+            width: 90%;
+            max-width: 600px;
+            max-height: 90vh;
+            overflow-y: auto;
+        }
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+        .modal-header h2 {
+            color: var(--cor-primaria);
+        }
+        #modal-close {
+            background: transparent;
+            border: none;
+            font-size: 1.8rem;
+            color: var(--cor-texto);
+            cursor: pointer;
+        }
+
+        /* --- Estilos Gerais da Aplicação (Passo 3) --- */
+        .page-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid var(--cor-primaria);
+        }
+        
+        /* Botões de Ação */
+        .btn-novo {
+            background-color: #28a745; /* Verde */
+        }
+        .btn-novo:hover {
+            background-color: #218838;
+        }
+        .btn-editar {
+            background-color: #ffc107; /* Amarelo */
+            color: #333;
+        }
+        .btn-editar:hover {
+            background-color: #e0a800;
+        }
+        .btn-excluir {
+            background-color: #dc3545; /* Vermelho */
+        }
+        .btn-excluir:hover {
+            background-color: #c82333;
+        }
+        .btn-gerenciar {
+            background-color: #17a2b8; /* Azul info */
+        }
+        .btn-gerenciar:hover {
+            background-color: #138496;
+        }
+
+        /* Estilos da Tabela */
+        .table-container {
+            width: 100%;
+            overflow-x: auto; /* Permite rolagem horizontal em telas pequenas */
+        }
+        .responsive-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+        }
+        .responsive-table th,
+        .responsive-table td {
+            padding: 12px 15px;
+            border: 1px solid var(--cor-borda);
+            text-align: left;
+        }
+        .responsive-table th {
+            background-color: var(--cor-fundo);
+            font-weight: 600;
+        }
+        .responsive-table tr:nth-of-type(even) {
+            background-color: var(--cor-fundo);
+        }
+        .responsive-table tr:hover {
+            background-color: var(--cor-borda);
+        }
+        .action-buttons {
+            display: flex;
+            gap: 10px;
+        }
+        .action-buttons button {
+            padding: 5px 10px;
+            font-size: 0.9rem;
+        }
+
+        /* --- Estilos Módulo OS (Passo 4) --- */
+        .os-detail-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+        .os-card {
+            background-color: var(--cor-fundo);
+            border: 1px solid var(--cor-borda);
+            border-radius: 8px;
+            padding: 20px;
+        }
+        .os-card h3 {
+            border-bottom: 1px solid var(--cor-borda);
+            padding-bottom: 10px;
+            margin-bottom: 15px;
+        }
+        .btn-voltar {
+            margin-bottom: 20px;
+        }
+
+        /* --- ESTILOS (Passo 5: Dashboard e Relatórios) --- */
+
+        /* Grid do Dashboard */
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); /* Responsivo */
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+        .stat-card {
+            background-color: var(--cor-fundo);
+            border: 1px solid var(--cor-borda);
+            border-left: 5px solid var(--cor-primaria);
+            border-radius: 8px;
+            padding: 20px;
+            box-shadow: var(--sombra);
+        }
+        .stat-card h3 {
+            font-size: 1rem;
+            color: #888;
+            margin-bottom: 10px;
+            text-transform: uppercase;
+        }
+        .stat-card p {
+            font-size: 2.2rem;
+            font-weight: 700;
+            color: var(--cor-primaria);
+        }
+        /* Cores diferentes para os cards */
+        #card-total-itens { border-left-color: #28a745; }
+        #card-total-itens p { color: #28a745; }
+        #card-os-abertas { border-left-color: #ffc107; }
+        #card-os-abertas p { color: #ffc107; }
+
+        /* Grid dos Gráficos */
+        .charts-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+        .chart-container {
+            background-color: var(--cor-fundo);
+            border: 1px solid var(--cor-borda);
+            border-radius: 8px;
+            padding: 20px;
+        }
+        .chart-container h3 {
+            text-align: center;
+            margin-bottom: 15px;
+        }
+
+        /* (CORREÇÃO) Wrapper para os gráficos */
+        .chart-wrapper {
+            position: relative;
+            height: 300px; /* Altura fixa para o gráfico */
+            width: 100%;
+        }
+
+        /* Página de Relatórios (MODIFICADO) */
+        .relatorio-filtros {
+            display: flex;
+            gap: 15px;
+            padding: 15px;
+            background-color: var(--cor-fundo);
+            border-radius: 8px;
+            margin-bottom: 20px;
+            flex-wrap: wrap; /* Permite quebra de linha em telas pequenas */
+            align-items: flex-end; /* Alinha na base */
+        }
+        .relatorio-filtros .form-group {
+            flex-grow: 1; /* Faz os campos crescerem */
+            min-width: 200px; /* Largura mínima antes de quebrar */
+            margin-bottom: 0; /* Remove margem padrão do form-group */
+        }
+        .relatorio-filtros button {
+            flex-shrink: 0;
+            /* A altura já é definida por 'padding: 10px 15px;' e 'font-size: 1rem;' */
+        }
+
+
+        /* Media Queries para responsividade */
+        @media (max-width: 900px) {
+            .charts-grid {
+                grid-template-columns: 1fr; /* Gráficos um abaixo do outro */
+            }
+        }
+        @media (max-width: 600px) {
+            .os-detail-grid {
+                grid-template-columns: 1fr;
+            }
+            .relatorio-filtros {
+                flex-direction: column;
+                align-items: stretch; /* Estica os campos */
+            }
+            .relatorio-filtros .form-group {
+                min-width: 100%;
+                margin-bottom: 15px; /* Adiciona espaço no mobile */
+            }
+        }
+
+    </style>
+</head>
+<body>
+
+    <!-- (NOVO - Passo 3) Modal Oculto -->
+    <div id="modal-container" class="modal-overlay hidden">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 id="modal-title">Título do Modal</h2>
+                <button id="modal-close">&times;</button>
+            </div>
+            <div id="modal-body">
+                <!-- Conteúdo do formulário será injetado aqui -->
+            </div>
+        </div>
+    </div>
+
+
+    <!-- Cabeçalho principal -->
+    <header class="main-header">
+        <div class="container">
+            <h1>Speednet Gestão</h1>
+            <!-- O menu de navegação (inicialmente oculto) -->
+            <nav id="main-nav" class="hidden">
+                <ul>
+                    <li><a href="#" id="nav-dashboard">Dashboard</a></li>
+                    <li><a href="#" id="nav-estoque">Estoque</a></li>
+                    <li><a href="#" id="nav-os">Ordens de Serviço</a></li>
+                    <!-- <li><a href="#" id="nav-clientes">Clientes</a></li> --> <!-- REMOVIDO -->
+                    <li><a href="#" id="nav-relatorios">Relatórios</a></li>
+                    <li><a href="#" id="nav-usuarios">Usuários</a></li>
+                </ul>
+                <button id="btn-logout">Sair</button>
+            </nav>
+            <!-- Botão para alternar o tema -->
+            <button id="theme-toggle">Mudar Tema</button>
+        </div>
+    </header>
+
+    <!-- Área principal onde o conteúdo será carregado -->
+    <main id="app-content" class="container">
+        <!-- O conteúdo (login, dashboards, tabelas) será injetado aqui via JS -->
+        <h2>Carregando...</h2>
+    </main>
+
+    <!-- Rodapé -->
+    <footer class="main-footer">
+        <div class="container">
+            <p>&copy; 2025 Speednet. Todos os direitos reservados.</p>
+        </div>
+    </footer>
+
+
+    <!-- Nossos Scripts (Todo o JS está aqui dentro) -->
+    <script type="module">
+        
+        // --- Início: firebase-config.js ---
+
+        // Cole aqui a configuração do seu projeto Firebase
+        const firebaseConfig = {
+          apiKey: "AIzaSyC3iBcRI6YYIFDqNj1Ps63FKXdWmkpLYPo",
+          authDomain: "estoque-speednet.firebaseapp.com",
+          projectId: "estoque-speednet",
+          storageBucket: "estoque-speednet.firebasestorage.app",
+          messagingSenderId: "37544501325",
+          appId: "1:37544501325:web:b635a29cc986358cb37c04",
+          measurementId: "G-ZTEE0101FC"
+        };
+
+        // Inicializa o Firebase
+        firebase.initializeApp(firebaseConfig);
+
+        // Exporta os serviços que vamos usar no resto da aplicação
+        const auth = firebase.auth();
+        const db = firebase.firestore();
+        const storage = firebase.storage();
+        
+        // --- Fim: firebase-config.js ---
+
+
+        // --- (Passo 6) Armazena o perfil do usuário logado ---
+        let currentUserProfile = null; // 'admin', 'tecnico', 'leitor'
+        let osListListener = null; // (NOVO) Listener específico para a lista de OS
+
+
+        // --- (Passo 5) Gerenciador de Gráficos ---
+        let activeCharts = [];
+        let activeListeners = []; // (NOVO) Armazena os 'unsubscribes' do Firestore
+
+        /**
+         * (CORREÇÃO) Destrói todas as instâncias de gráficos E listeners do Firestore ativas.
+         */
+        function limparListenersEGraficos() {
+            // Destrói gráficos
+            activeCharts.forEach(chart => {
+                if (chart) {
+                    chart.destroy();
+                }
+            });
+            activeCharts = []; // Limpa o array
+
+            // (NOVO) Cancela listeners do onSnapshot
+            activeListeners.forEach(unsubscribe => {
+                if (unsubscribe) {
+                    unsubscribe();
+                }
+            });
+            activeListeners = [];
+
+            // (NOVO) Limpa o listener da lista de OS
+            if (osListListener) {
+                osListListener();
+                osListListener = null;
+            }
+        }
+
+
+        // --- Início: Modal Helpers (Passo 3) ---
+        const modalContainer = document.getElementById('modal-container');
+        const modalTitle = document.getElementById('modal-title');
+        const modalBody = document.getElementById('modal-body');
+        const modalClose = document.getElementById('modal-close');
+
+        /**
+         * Abre o modal com um título e conteúdo HTML
+         * @param {string} title - O título do modal
+         * @param {string} bodyHtml - O HTML a ser inserido no corpo
+         */
+        function abrirModal(title, bodyHtml) {
+            modalTitle.textContent = title;
+            modalBody.innerHTML = bodyHtml;
+            modalContainer.classList.remove('hidden');
+        }
+
+        /**
+         * Fecha o modal
+         */
+        function fecharModal() {
+            modalContainer.classList.add('hidden');
+            modalTitle.textContent = '';
+            modalBody.innerHTML = '';
+        }
+
+        // Adiciona listener ao botão de fechar (e ao fundo)
+        modalClose.addEventListener('click', fecharModal);
+        modalContainer.addEventListener('click', (e) => {
+            // Fecha o modal se clicar fora do 'modal-content'
+            if (e.target === modalContainer) {
+                fecharModal();
+            }
+        });
+        
+        // --- Fim: Modal Helpers ---
+
+
+        // --- Início: auth.js (Passo 2 e 6) ---
+        
+        /**
+         * Renderiza a tela de Login ou Registro
+         * @param {HTMLElement} container - O elemento onde a tela será desenhada
+         */
+        function renderizarAuthScreen(container) {
+            container.innerHTML = `
+                <div id="auth-container">
+                    <!-- Card de Login (inicialmente visível) -->
+                    <div id="login-card">
+                        <div class="auth-container">
+                            <h2>Login</h2>
+                            <div id="auth-error" class="hidden"></div>
+                            <form id="login-form">
+                                <div class="form-group">
+                                    <label for="login-email">Email</label>
+                                    <input type="email" id="login-email" required>
+                                </div>
+                                <div class="form-group">
+                                    <label for="login-password">Senha</label>
+                                    <input type="password" id="login-password" required>
+                                </div>
+                                <button type="submit" id="btn-login-submit">Entrar</button>
+                            </form>
+                            <p class="switch-link">Não tem uma conta? <a id="show-register">Crie uma agora</a></p>
+                        </div>
+                    </div>
+
+                    <!-- Card de Registro (inicialmente oculto) -->
+                    <div id="register-card" class="hidden">
+                        <div class="auth-container">
+                            <h2>Criar Conta</h2>
+                            <div id="auth-error-register" class="hidden"></div>
+                            <form id="register-form">
+                                <div class="form-group">
+                                    <label for="register-email">Email</label>
+                                    <input type="email" id="register-email" required>
+                                </div>
+                                <div class="form-group">
+                                    <label for="register-password">Senha (mínimo 6 caracteres)</label>
+                                    <input type="password" id="register-password" required>
+                                </div>
+                                <!-- (Passo 6) Seleção de Perfil no Registro -->
+                                <div class="form-group">
+                                    <label for="register-perfil">Tipo de Conta</label>
+                                    <select id="register-perfil">
+                                        <option value="tecnico">Técnico</option>
+                                        <option value="leitor">Leitor</option>
+                                        <!-- A opção 'admin' é omitida de propósito. Admins devem ser definidos manualmente -->
+                                    </select>
+                                </div>
+                                <button type="submit" id="btn-register-submit">Criar Conta</button>
+                            </form>
+                            <p class="switch-link">Já tem uma conta? <a id="show-login">Faça login</a></p>
+                        </div>
+                    </div>
+                </div>
+            `;
+
+            // Seleciona os elementos recém-criados
+            const loginCard = document.getElementById('login-card');
+            const registerCard = document.getElementById('register-card');
+            const showRegisterLink = document.getElementById('show-register');
+            const showLoginLink = document.getElementById('show-login');
+
+            // Listeners para alternar os cards
+            showRegisterLink.addEventListener('click', (e) => {
+                e.preventDefault();
+                loginCard.classList.add('hidden');
+                registerCard.classList.remove('hidden');
+            });
+            showLoginLink.addEventListener('click', (e) => {
+                e.preventDefault();
+                registerCard.classList.add('hidden');
+                loginCard.classList.remove('hidden');
+            });
+
+            // Listener do formulário de Login
+            document.getElementById('login-form').addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const email = document.getElementById('login-email').value;
+                const password = document.getElementById('login-password').value;
+                const errorDiv = document.getElementById('auth-error');
+                const btn = document.getElementById('btn-login-submit');
+                
+                btn.disabled = true;
+                btn.textContent = 'Aguarde...';
+                errorDiv.classList.add('hidden');
+
+                try {
+                    await handleLogin(email, password);
+                    // O 'onAuthStateChanged' no main.js cuidará do redirecionamento
+                } catch (error) {
+                    errorDiv.textContent = getErrorMessage(error.code);
+                    errorDiv.classList.remove('hidden');
+                    btn.disabled = false;
+                    btn.textContent = 'Entrar';
+                }
+            });
+
+            // Listener do formulário de Registro
+            document.getElementById('register-form').addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const email = document.getElementById('register-email').value;
+                const password = document.getElementById('register-password').value;
+                const perfil = document.getElementById('register-perfil').value; // (Passo 6)
+                const errorDiv = document.getElementById('auth-error-register');
+                const btn = document.getElementById('btn-register-submit');
+                
+                btn.disabled = true;
+                btn.textContent = 'Criando...';
+                errorDiv.classList.add('hidden');
+
+                try {
+                    await handleSignUp(email, password, perfil); // (Passo 6)
+                    // O 'onAuthStateChanged' no main.js cuidará do redirecionamento
+                } catch (error) {
+                    errorDiv.textContent = getErrorMessage(error.code);
+                    errorDiv.classList.remove('hidden');
+                    btn.disabled = false;
+                    btn.textContent = 'Criar Conta';
+                }
+            });
+        }
+
+        /**
+         * Lida com a tentativa de login
+         * @param {string} email
+         * @param {string} password
+         */
+        async function handleLogin(email, password) {
+            await auth.signInWithEmailAndPassword(email, password);
+        }
+
+        /**
+         * Lida com a tentativa de registro (Passo 6)
+         * @param {string} email
+         * @param {string} password
+         * @param {string} perfil
+         */
+        async function handleSignUp(email, password, perfil) {
+            // 1. Cria o usuário no Firebase Authentication
+            const userCredential = await auth.createUserWithEmailAndPassword(email, password);
+            const user = userCredential.user;
+
+            // 2. Cria o documento de perfil no Firestore
+            // O ID do documento é o UID do usuário
+            await db.collection('usuarios').doc(user.uid).set({
+                email: user.email,
+                perfil: perfil, // 'tecnico' ou 'leitor'
+                criadoEm: firebase.firestore.FieldValue.serverTimestamp()
+            });
+            
+            // O login é automático após o registro
+        }
+
+        /**
+         * Lida com o logout
+         */
+        async function handleLogout() {
+            await auth.signOut();
+        }
+
+        /**
+         * Traduz códigos de erro do Firebase para mensagens amigáveis
+         * @param {string} errorCode
+         */
+        function getErrorMessage(errorCode) {
+            switch (errorCode) {
+                case 'auth/invalid-email':
+                    return 'Formato de e-mail inválido.';
+                case 'auth/user-not-found':
+                case 'auth/wrong-password':
+                case 'auth/invalid-credential':
+                    return 'E-mail ou senha incorretos.';
+                case 'auth/email-already-in-use':
+                    return 'Este e-mail já está em uso.';
+                case 'auth/weak-password':
+                    return 'A senha deve ter pelo menos 6 caracteres.';
+                default:
+                    return 'Ocorreu um erro. Tente novamente.';
+            }
+        }
+        
+        // --- Fim: auth.js ---
+
+
+        // --- Início: Módulo de Estoque (Passo 3) ---
+        
+        /**
+         * Renderiza a tela principal de Gestão de Estoque
+         */
+        function renderizarEstoqueScreen() {
+            limparListenersEGraficos(); // (CORREÇÃO) Usa a nova função
+            const appContent = document.getElementById('app-content');
+            
+            appContent.innerHTML = `
+                <div class="page-header">
+                    <h2>Gestão de Estoque</h2>
+                    <button id="btn-novo-equipamento" class="btn-novo">+ Novo Item</button>
+                </div>
+                <div class="table-container">
+                    <table class="responsive-table">
+                        <thead>
+                            <tr>
+                                <th>Nome</th>
+                                <th>Tipo</th>
+                                <th>Serial</th> <!-- CAMPO ATUALIZADO -->
+                                <th>Qtd.</th>
+                                <th>Valor (R$)</th>
+                                <th>Ações</th>
+                            </tr>
+                        </thead>
+                        <tbody id="estoque-lista-tbody">
+                            <tr><td colspan="6">Carregando equipamentos...</td></tr> <!-- Colspan atualizado -->
+                        </tbody>
+                    </table>
+                </div>
+            `;
+
+            // (Passo 6) Controle de Acesso
+            const btnNovo = document.getElementById('btn-novo-equipamento');
+            if (currentUserProfile !== 'admin') {
+                btnNovo.classList.add('visually-hidden'); // Esconde o botão se não for admin
+            }
+
+            // Adiciona listener ao botão
+            btnNovo.addEventListener('click', () => {
+                if (currentUserProfile !== 'admin') return; // Dupla verificação
+                renderizarFormularioEquipamento();
+            });
+
+            // Carrega a lista e os listeners da tabela
+            carregarListaEstoque();
+        }
+
+        /**
+         * Busca e exibe a lista de equipamentos do Firestore
+         */
+        function carregarListaEstoque() {
+            const tbody = document.getElementById('estoque-lista-tbody');
+            if (!tbody) return; // Sai se a tela não for a de estoque
+
+            // Ouve por mudanças na coleção (em tempo real)
+            const unsub = db.collection('equipamentos').onSnapshot(
+                (snapshot) => {
+                    if (snapshot.empty) {
+                        tbody.innerHTML = '<tr><td colspan="6">Nenhum equipamento cadastrado.</td></tr>'; // Colspan atualizado
+                        return;
+                    }
+                    let html = '';
+                    snapshot.forEach(doc => {
+                        const eq = doc.data();
+                        html += `
+                            <tr>
+                                <td>${eq.nome || ''}</td>
+                                <td>${eq.tipo || ''}</td>
+                                <td>${eq.serial || 'N/A'}</td> <!-- CAMPO ATUALIZADO -->
+                                <td>${eq.quantidade || 0}</td>
+                                <td>${parseFloat(eq.valorUnitario || 0).toFixed(2)}</td>
+                                <td class="action-buttons">
+                                    <button class="btn-editar" data-id="${doc.id}">Editar</button>
+                                    <button class="btn-excluir" data-id="${doc.id}">Excluir</button>
+                                </td>
+                            </tr>
+                        `;
+                    });
+                    tbody.innerHTML = html;
+
+                    // Adiciona listeners aos botões da tabela (depois que o HTML é criado)
+                    adicionarListenersTabelaEstoque();
+                },
+                (error) => {
+                    console.error("Erro ao buscar estoque: ", error);
+                    tbody.innerHTML = '<tr><td colspan="6">Erro ao carregar equipamentos. Verifique as permissões do banco.</td></tr>';
+                }
+            );
+            activeListeners.push(unsub); // (CORREÇÃO) Adiciona listener à lista de limpeza
+        }
+
+        /**
+         * Adiciona listeners de clique para os botões de Editar e Excluir
+         */
+        function adicionarListenersTabelaEstoque() {
+            const tbody = document.getElementById('estoque-lista-tbody');
+            if (!tbody) return;
+            
+            // (Passo 6) Esconde botões baseados na permissão
+            if (currentUserProfile !== 'admin') {
+                tbody.querySelectorAll('.btn-editar, .btn-excluir').forEach(btn => {
+                    btn.classList.add('visually-hidden');
+                });
+            }
+
+            tbody.addEventListener('click', (e) => {
+                if (currentUserProfile !== 'admin') return; // Ignora cliques se não for admin
+
+                const target = e.target;
+                const id = target.getAttribute('data-id');
+                if (!id) return;
+
+                if (target.classList.contains('btn-editar')) {
+                    renderizarFormularioEquipamento(id);
+                }
+                
+                if (target.classList.contains('btn-excluir')) {
+                    // Confirmação customizada (evita 'confirm')
+                    abrirModal('Confirmar Exclusão', `
+                        <p>Tem certeza que deseja excluir este item? Esta ação não pode ser desfeita.</p>
+                        <div class="form-group" style="margin-top: 20px; display: flex; justify-content: flex-end; gap: 10px;">
+                            <button class="btn" id="btn-cancelar-exclusao">Cancelar</button>
+                            <button class="btn-excluir" id="btn-confirmar-exclusao">Excluir</button>
+                        </div>
+                    `);
+                    
+                    document.getElementById('btn-confirmar-exclusao').onclick = async () => {
+                        try {
+                            await db.collection('equipamentos').doc(id).delete();
+                            fecharModal();
+                        } catch (error) {
+                            console.error("Erro ao excluir item: ", error);
+                            modalBody.innerHTML += '<p style="color: red;">Erro ao excluir.</p>';
+                        }
+                    };
+                    document.getElementById('btn-cancelar-exclusao').onclick = fecharModal;
+                }
+            });
+        }
+
+        /**
+         * Renderiza o formulário (no modal) para Adicionar ou Editar um equipamento
+         * @param {string | null} equipamentoId - O ID do documento (null para Novo)
+         */
+        async function renderizarFormularioEquipamento(equipamentoId = null) {
+            // Define o estado inicial (novo equipamento)
+            let equip = { nome: '', tipo: 'ONT', quantidade: 1, valorUnitario: 0, serial: '' }; // CAMPO ATUALIZADO
+            let titulo = 'Novo Equipamento';
+            let temPermissao = (currentUserProfile === 'admin'); // Apenas admin pode editar
+
+            // Se for edição, busca os dados no Firestore
+            if (equipamentoId) {
+                titulo = 'Editar Equipamento';
+                try {
+                    const doc = await db.collection('equipamentos').doc(equipamentoId).get();
+                    if (doc.exists) {
+                        equip = doc.data();
+                    } else {
+                        console.error("Documento não encontrado!");
+                        return; // Sai da função
+                    }
+                } catch (error) {
+                    console.error("Erro ao buscar equipamento: ", error);
+                    return;
+                }
+            }
+
+            // HTML do Formulário
+            const formHtml = `
+                <form id="equipamento-form">
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label for="nome">Nome do Equipamento</label>
+                            <input type="text" id="nome" value="${equip.nome}" required ${!temPermissao ? 'disabled' : ''}>
+                        </div>
+                        <div class="form-group">
+                            <label for="serial">Número de Série (Serial)</label> <!-- CAMPO ATUALIZADO -->
+                            <input type="text" id="serial" value="${equip.serial || ''}" ${!temPermissao ? 'disabled' : ''}>
+                        </div>
+                    </div>
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label for="tipo">Tipo</label>
+                            <select id="tipo" ${!temPermissao ? 'disabled' : ''}>
+                                <option value="ONT" ${equip.tipo === 'ONT' ? 'selected' : ''}>ONT</option>
+                                <option value="ONU" ${equip.tipo === 'ONU' ? 'selected' : ''}>ONU</option>
+                                <option value="Roteador" ${equip.tipo === 'Roteador' ? 'selected' : ''}>Roteador</option>
+                                <option value="Cabo Drop" ${equip.tipo === 'Cabo Drop' ? 'selected' : ''}>Cabo Drop</option>
+                                <option value="Fibra (metros)" ${equip.tipo === 'Fibra (metros)' ? 'selected' : ''}>Fibra (metros)</option>
+                                <option value="Conector RJ45" ${equip.tipo === 'Conector RJ45' ? 'selected' : ''}>Conector RJ45</option>
+                                <option value="Fonte" ${equip.tipo === 'Fonte' ? 'selected' : ''}>Fonte</option>
+                                <option value="Outro" ${equip.tipo === 'Outro' ? 'selected' : ''}>Outro</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="quantidade">Quantidade</label>
+                            <input type="number" id="quantidade" value="${equip.quantidade}" min="0" required ${!temPermissao ? 'disabled' : ''}>
+                        </div>
+                        <div class="form-group">
+                            <label for="valorUnitário">Valor Unitário (R$)</label>
+                            <input type="number" id="valorUnitario" value="${equip.valorUnitario}" min="0" step="0.01" required ${!temPermissao ? 'disabled' : ''}>
+                        </div>
+                    </div>
+                    ${temPermissao ? `
+                    <div class="form-group" style="margin-top: 20px; text-align: right;">
+                        <button type="submit" class="btn" id="btn-salvar-equip">Salvar</button>
+                    </div>
+                    ` : '<p><i>Você não tem permissão para editar.</i></p>'}
+                </form>
+            `;
+
+            abrirModal(titulo, formHtml);
+
+            // Adiciona listener ao formulário (apenas se for admin)
+            if (temPermissao) {
+                document.getElementById('equipamento-form').addEventListener('submit', async (e) => {
+                    e.preventDefault();
+                    await salvarEquipamento(equipamentoId);
+                });
+            }
+        }
+        
+        /**
+         * Salva (Cria ou Atualiza) um equipamento no Firestore
+         * @param {string | null} equipamentoId - O ID do documento (null para Novo)
+         */
+        async function salvarEquipamento(equipamentoId = null) {
+            // Pega os dados do formulário
+            const equipData = {
+                nome: document.getElementById('nome').value,
+                tipo: document.getElementById('tipo').value,
+                serial: document.getElementById('serial').value, // CAMPO ATUALIZADO
+                quantidade: parseInt(document.getElementById('quantidade').value, 10),
+                valorUnitario: parseFloat(document.getElementById('valorUnitario').value)
+            };
+
+            // Validação simples
+            if (equipData.quantidade < 0 || equipData.valorUnitario < 0) {
+                // (MELHORIA) Usar o modal para erros
+                const oldBody = document.getElementById('modal-body').innerHTML;
+                abrirModal('Erro de Validação', `
+                    <p>Quantidade e Valor não podem ser negativos.</p>
+                    <button id="btn-voltar-form" class="btn">Voltar</button>
+                `);
+                document.getElementById('btn-voltar-form').onclick = () => {
+                    abrirModal(equipamentoId ? 'Editar Equipamento' : 'Novo Equipamento', oldBody);
+                    // Re-adicionar o listener do form
+                     document.getElementById('equipamento-form').addEventListener('submit', async (e) => {
+                        e.preventDefault();
+                        await salvarEquipamento(equipamentoId);
+                    });
+                };
+                return;
+            }
+
+            const btn = document.getElementById('btn-salvar-equip');
+            btn.disabled = true;
+            btn.textContent = 'Salvando...';
+
+            try {
+                if (equipamentoId) {
+                    // Atualiza (Update)
+                    await db.collection('equipamentos').doc(equipamentoId).update(equipData);
+                } else {
+                    // Cria (Create)
+                    await db.collection('equipamentos').add(equipData);
+                }
+                fecharModal();
+            } catch (error) {
+                console.error("Erro ao salvar equipamento: ", error);
+                btn.disabled = false;
+                btn.textContent = 'Salvar';
+                // Adiciona erro ao modal
+                document.getElementById('modal-body').innerHTML += '<p style="color: red;">Erro ao salvar. Tente novamente.</p>';
+            }
+        }
+
+        // --- Fim: Módulo de Estoque ---
+
+
+        // --- Módulo de Clientes (Passo 4) ---
+        // --- MÓDULO REMOVIDO CONFORME SOLICITAÇÃO ---
+        // --- Fim: Módulo de Clientes ---
+
+
+        // --- Início: Módulo de Ordens de Serviço (Passo 4 - MODIFICADO) ---
+        
+        /**
+         * Renderiza a tela principal de Ordens de Serviço
+         */
+        function renderizarOsScreen() {
+            limparListenersEGraficos(); // (CORREÇÃO) Usa a nova função
+            const appContent = document.getElementById('app-content');
+            
+            appContent.innerHTML = `
+                <div class="page-header">
+                    <h2>Ordens de Serviço</h2>
+                    <button id="btn-nova-os" class="btn-novo">+ Nova OS</button>
+                </div>
+
+                <!-- (NOVO) Filtro de Pesquisa -->
+                <div class="form-group" style="max-width: 400px; margin-top: 10px;">
+                    <label for="filtro-os-login">Pesquisar OS por Login SGBD</label>
+                    <input type="search" id="filtro-os-login" placeholder="Digite o login para filtrar...">
+                </div>
+
+                <div class="table-container">
+                    <table class="responsive-table">
+                        <thead>
+                            <tr>
+                                <th>Nº OS</th>
+                                <th>Cliente</th>
+                                <th>Login SGBD</th> <!-- NOVO CAMPO -->
+                                <th>Tipo</th>
+                                <th>Equip. Principal</th> <!-- NOVO CAMPO -->
+                                <th>Status</th>
+                                <th>Técnico</th>
+                                <th>Ações</th>
+                            </tr>
+                        </thead>
+                        <tbody id="os-lista-tbody">
+                            <tr><td colspan="8">Carregando ordens de serviço...</td></tr> <!-- Colspan atualizado -->
+                        </tbody>
+                    </table>
+                </div>
+            `;
+
+            // (Passo 6) Controle de Acesso
+            if (currentUserProfile !== 'admin' && currentUserProfile !== 'tecnico') {
+                document.getElementById('btn-nova-os').classList.add('visually-hidden');
+            }
+
+            document.getElementById('btn-nova-os').addEventListener('click', () => {
+                if (currentUserProfile !== 'admin' && currentUserProfile !== 'tecnico') return;
+                renderizarFormularioOS();
+            });
+
+            // (NOVO) Listener da barra de pesquisa
+            document.getElementById('filtro-os-login').addEventListener('input', (e) => {
+                const searchTerm = e.target.value;
+                carregarListaOS(searchTerm); // Recarrega a lista com o filtro
+            });
+
+            carregarListaOS(); // Carga inicial
+        }
+
+        /**
+         * Carrega a lista de OSs
+         */
+        function carregarListaOS(filtroLogin = '') { // Signature (MODIFICADO)
+            const tbody = document.getElementById('os-lista-tbody');
+            if (!tbody) return;
+
+            // (NOVO) Limpa o listener anterior antes de criar um novo
+            if (osListListener) {
+                osListListener();
+            }
+
+            let query = db.collection('ordensDeServico');
+
+            // (NOVO) Aplica o filtro se ele existir
+            if (filtroLogin && filtroLogin.trim().length > 0) {
+                const termo = filtroLogin.trim();
+                // Query "Começa com" (requer índice)
+                query = query.orderBy('clienteLogin')
+                                .startAt(termo)
+                                .endAt(termo + '\uf8ff');
+            } else {
+                // Comportamento padrão: mais recentes primeiro (requer índice)
+                query = query.orderBy('dataAbertura', 'desc').limit(50);
+            }
+
+
+            osListListener = query.onSnapshot( // (MODIFICADO) Armazena na var global
+                (snapshot) => {
+                    if (snapshot.empty) {
+                        tbody.innerHTML = '<tr><td colspan="8">Nenhuma OS cadastrada.</td></tr>'; // Colspan atualizado
+                        return;
+                    }
+                    let html = '';
+                    snapshot.forEach(doc => {
+                        const os = doc.data();
+                        html += `
+                            <tr>
+                                <td>${doc.id.substring(0, 8)}...</td>
+                                <td>${os.clienteNome || 'N/D'}</td>
+                                <td>${os.clienteLogin || 'N/D'}</td> <!-- NOVO CAMPO -->
+                                <td>${os.tipo || 'N/D'}</td>
+                                <td>${os.equipamentoPrincipal || 'N/A'}</td> <!-- NOVO CAMPO -->
+                                <td>${os.status || 'N/D'}</td>
+                                <td>${os.tecnicoEmail || 'N/D'}</td>
+                                <td class="action-buttons">
+                                    <button class="btn-gerenciar" data-id="${doc.id}">Gerenciar</button>
+                                </td>
+                            </tr>
+                        `;
+                    });
+                    tbody.innerHTML = html;
+                    adicionarListenersTabelaOS();
+                },
+                (error) => {
+                    console.error("Erro ao buscar OSs: ", error);
+                    // (NOVO) Mensagem de erro sobre índice
+                    if (error.code === 'failed-precondition') {
+                        tbody.innerHTML = `<tr><td colspan="8"><strong>Erro:</strong> Um índice do Firestore é necessário. Por favor, crie o índice que aparece no link de erro no console do navegador (F12).</td></tr>`;
+                    } else {
+                        tbody.innerHTML = '<tr><td colspan="8">Erro ao carregar OSs.</td></tr>';
+                    }
+                }
+            );
+            // activeListeners.push(unsub); // (REMOVIDO) - Não precisamos mais, já que gerenciamos osListListener
+        }
+
+        /**
+         * Adiciona listeners para os botões de Gerenciar OS
+         */
+        function adicionarListenersTabelaOS() {
+            const tbody = document.getElementById('os-lista-tbody');
+            if (!tbody) return;
+
+            tbody.addEventListener('click', (e) => {
+                const target = e.target;
+                if (target.classList.contains('btn-gerenciar')) {
+                    const id = target.getAttribute('data-id');
+                    renderizarDetalheOS(id);
+                }
+            });
+        }
+
+        /**
+         * Renderiza o formulário (no modal) para criar uma Nova OS
+         */
+        async function renderizarFormularioOS() {
+            let titulo = 'Nova Ordem de Serviço';
+            
+            // NÃO busca mais clientes
+            // let clientesOptions = '<option value="">Selecione um cliente...</option>';
+            // try { ... }
+
+            const formHtml = `
+                <form id="os-form">
+                    <div class="form-group">
+                        <label for="clienteNome">Nome do Cliente</label> <!-- NOVO CAMPO -->
+                        <input type="text" id="clienteNome" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="clienteLogin">Login do Cliente (SGBD)</label> <!-- NOVO CAMPO -->
+                        <input type="text" id="clienteLogin" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="tipo">Tipo de Serviço</label>
+                        <select id="tipo" required>
+                            <option value="Instalação">Instalação</option>
+                            <option value="Religamento">Religamento</option>
+                            <option value="Retirada">Retirada</option>
+                            <option value="Manutenção">Manutenção</option>
+                        </select>
+                    </div>
+                    <!-- (NOVO) Campo condicional para equipamento principal -->
+                    <div class="form-group hidden" id="fg-equip-principal">
+                        <label for="equipamentoPrincipal">Equipamento Principal (Instalação)</label>
+                        <select id="equipamentoPrincipal">
+                            <option value="ONT">ONT</option>
+                            <option value="ONU">ONU</option>
+                            <option value="Roteador">Roteador</option>
+                            <option value="N/A">Não se aplica</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="observacoes">Observações Iniciais</label>
+                        <textarea id="observacoes" rows="3"></textarea>
+                    </div>
+                    <div class="form-group" style="margin-top: 20px; text-align: right;">
+                        <button type="submit" class="btn" id="btn-salvar-os">Abrir OS</button>
+                    </div>
+                </form>
+            `;
+
+            abrirModal(titulo, formHtml);
+
+            // (NOVO) Listener para mostrar/esconder o campo de equipamento principal
+            const tipoSelect = document.getElementById('tipo');
+            const fgEquipPrincipal = document.getElementById('fg-equip-principal');
+            
+            tipoSelect.addEventListener('change', (e) => {
+                if (e.target.value === 'Instalação') {
+                    fgEquipPrincipal.classList.remove('hidden');
+                } else {
+                    fgEquipPrincipal.classList.add('hidden');
+                }
+            });
+            // Dispara uma vez para o caso de o valor inicial ser 'Instalação' (que é)
+            if (tipoSelect.value === 'Instalação') {
+                 fgEquipPrincipal.classList.remove('hidden');
+            }
+
+            document.getElementById('os-form').addEventListener('submit', async (e) => {
+                e.preventDefault();
+                await salvarOS();
+            });
+        }
+
+        /**
+         * Salva (Cria) uma nova OS
+         */
+        async function salvarOS() {
+            // const clienteSelect = document.getElementById('cliente').value.split('|'); // REMOVIDO
+            
+            const osData = {
+                // clienteId: clienteSelect[0], // REMOVIDO
+                clienteNome: document.getElementById('clienteNome').value, // NOVO CAMPO
+                clienteLogin: document.getElementById('clienteLogin').value, // NOVO CAMPO
+                tipo: document.getElementById('tipo').value,
+                // (NOVO) Salva o equipamento principal se o tipo for 'Instalação'
+                equipamentoPrincipal: document.getElementById('tipo').value === 'Instalação' ? document.getElementById('equipamentoPrincipal').value : 'N/A',
+                observacoes: document.getElementById('observacoes').value,
+                status: 'Aberta', // Status inicial
+                dataAbertura: firebase.firestore.FieldValue.serverTimestamp(),
+                tecnicoId: auth.currentUser.uid, // O usuário logado
+                tecnicoEmail: auth.currentUser.email
+            };
+
+            const btn = document.getElementById('btn-salvar-os');
+            btn.disabled = true;
+            btn.textContent = 'Salvando...';
+
+            try {
+                const docRef = await db.collection('ordensDeServico').add(osData);
+                fecharModal();
+                renderizarDetalheOS(docRef.id); // Abre a tela de detalhes da OS recém-criada
+            } catch (error) {
+                console.error("Erro ao salvar OS: ", error);
+                btn.disabled = false;
+                btn.textContent = 'Abrir OS';
+            }
+        }
+
+        /**
+         * Renderiza a tela de Detalhes da OS (para adicionar/remover itens)
+         * @param {string} osId - O ID da OS
+         */
+        async function renderizarDetalheOS(osId) {
+            limparListenersEGraficos(); // (CORREÇÃO) Usa a nova função
+            const appContent = document.getElementById('app-content');
+            appContent.innerHTML = '<h2>Carregando detalhes da OS...</h2>';
+            
+            let os;
+            try {
+                const doc = await db.collection('ordensDeServico').doc(osId).get();
+                if (doc.exists) {
+                    os = doc.data();
+                } else {
+                    appContent.innerHTML = '<h2>OS não encontrada.</h2>';
+                    return;
+                }
+            } catch (error) {
+                console.error("Erro ao buscar OS: ", error);
+                appContent.innerHTML = '<h2>Erro ao carregar OS.</h2>';
+                return;
+            }
+
+            // Busca equipamentos para o <select>
+            let equipamentosOptions = '<option value="">Selecione um item do estoque...</option>';
+            try {
+                // (CORREÇÃO) Query deve ser 'get' e não onSnapshot, pois não precisa ser reativa aqui
+                const snapshot = await db.collection('equipamentos').where('quantidade', '>', 0).get();
+                snapshot.forEach(doc => {
+                    equipamentosOptions += `<option value="${doc.id}|${doc.data().nome}">${doc.data().nome} (Qtd: ${doc.data().quantidade})</option>`;
+                });
+            } catch (error) {
+                console.error("Erro ao buscar estoque: ", error);
+            }
+
+            const dataAbertura = os.dataAbertura?.toDate ? os.dataAbertura.toDate().toLocaleString('pt-BR') : 'N/D';
+
+            appContent.innerHTML = `
+                <button id="btn-voltar-os" class="btn btn-voltar">Voltar para Lista</button>
+                <div class="page-header">
+                    <h2>OS: ${osId.substring(0, 8)}...</h2>
+                </div>
+                
+                <!-- Detalhes da OS -->
+                <div class="os-card" style="margin-bottom: 20px;">
+                    <p><strong>Cliente:</strong> ${os.clienteNome || ''}</p>
+                    <p><strong>Login SGBD:</strong> ${os.clienteLogin || 'N/A'}</p> <!-- NOVO CAMPO -->
+                    <p><strong>Tipo:</strong> ${os.tipo || ''}</p>
+                    <!-- (NOVO) Exibe o equipamento principal -->
+                    <p><strong>Equipamento Principal (Instalado):</strong> ${os.equipamentoPrincipal || 'N/A'}</p>
+                    <p><strong>Técnico:</strong> ${os.tecnicoEmail || ''}</p>
+                    <p><strong>Abertura:</strong> ${dataAbertura}</p>
+                    <div class="form-group" style="margin-top: 15px;">
+                        <label for="os-status"><strong>Status da OS</strong></label>
+                        <select id="os-status" ${currentUserProfile === 'leitor' ? 'disabled' : ''}>
+                            <option value="Aberta" ${os.status === 'Aberta' ? 'selected' : ''}>Aberta</option>
+                            <option value="Em Andamento" ${os.status === 'Em Andamento' ? 'selected' : ''}>Em Andamento</option>
+                            <option value="Concluída" ${os.status === 'Concluída' ? 'selected' : ''}>Concluída</option>
+                            <option value="Cancelada" ${os.status === 'Cancelada' ? 'selected' : ''}>Cancelada</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="os-detail-grid">
+                    <!-- Card 1: Equipamentos Usados (Saída) -->
+                    <div class="os-card" ${currentUserProfile === 'leitor' ? 'style="opacity: 0.5;"' : ''}>
+                        <h3>Equipamentos Utilizados (Saída)</h3>
+                        <form id="form-usar-item">
+                            <div class="form-group">
+                                <label for="item-estoque">Item do Estoque</label>
+                                <select id="item-estoque" required ${currentUserProfile === 'leitor' ? 'disabled' : ''}>
+                                    ${equipamentosOptions}
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label for="item-quantidade">Quantidade</label>
+                                <input type="number" id="item-quantidade" value="1" min="1" required ${currentUserProfile === 'leitor' ? 'disabled' : ''}>
+                            </div>
+                            <button type="submit" class="btn-novo" ${currentUserProfile === 'leitor' ? 'disabled' : ''}>Usar Item</button>
+                        </form>
+                        <div class="table-container" style="margin-top: 20px;">
+                            <table class="responsive-table">
+                                <thead><tr><th>Item</th><th>Qtd.</th></tr></thead>
+                                <tbody id="lista-itens-usados"></tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- Card 2: Equipamentos Retirados (Entrada) -->
+                    <div class="os-card" ${currentUserProfile === 'leitor' ? 'style="opacity: 0.5;"' : ''}>
+                        <h3>Equipamentos Retirados (Entrada)</h3>
+                        <form id="form-retirar-item">
+                            <div class="form-group">
+                                <label for="item-retirado-nome">Nome do Item</label>
+                                <input type="text" id="item-retirado-nome" placeholder="Ex: Roteador TPLink" required ${currentUserProfile === 'leitor' ? 'disabled' : ''}>
+                            </div>
+                            <div class="form-group">
+                                <label for="item-retirado-tipo">Tipo</label>
+                                <select id="item-retirado-tipo" required ${currentUserProfile === 'leitor' ? 'disabled' : ''}>
+                                    <option value="ONT">ONT</option>
+                                    <option value="ONU">ONU</option>
+                                    <option value="Roteador">Roteador</option>
+                                    <option value="Fonte">Fonte</option>
+                                    <option value="Outro">Outro</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label for="item-retirado-condicao">Condição</label>
+                                <select id="item-retirado-condicao" required ${currentUserProfile === 'leitor' ? 'disabled' : ''}>
+                                    <option value="Bom">Bom (Retorna ao estoque)</option>
+                                    <option value="Defeito">Com Defeito (Manutenção)</option>
+                                    <option value="Sucata">Sucata (Descarte)</option>
+                                </select>
+                            </div>
+                            <button type="submit" class="btn" ${currentUserProfile === 'leitor' ? 'disabled' : ''}>Registrar Retirada</button>
+                        </form>
+                        <div class="table-container" style="margin-top: 20px;">
+                            <table class="responsive-table">
+                                <thead><tr><th>Item</th><th>Condição</th></tr></thead>
+                                <tbody id="lista-itens-retirados"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            `;
+
+            // Listeners da tela de Detalhes
+            document.getElementById('btn-voltar-os').addEventListener('click', renderizarOsScreen);
+            
+            // Listener para salvar Status (se não for leitor)
+            if (currentUserProfile !== 'leitor') {
+                document.getElementById('os-status').addEventListener('change', async (e) => {
+                    try {
+                        await db.collection('ordensDeServico').doc(osId).update({
+                            status: e.target.value
+                        });
+                    } catch (error) {
+                        console.error("Erro ao atualizar status da OS: ", error);
+                    }
+                });
+            }
+
+            // Listeners dos formulários (se não for leitor)
+            if (currentUserProfile !== 'leitor') {
+                // Form 1: Usar Item (Saída)
+                document.getElementById('form-usar-item').addEventListener('submit', async (e) => {
+                    e.preventDefault();
+                    const select = document.getElementById('item-estoque').value.split('|');
+                    const itemId = select[0];
+                    const itemNome = select[1];
+                    const quantidade = parseInt(document.getElementById('item-quantidade').value, 10);
+                    
+                    if (!itemId || quantidade <= 0) {
+                        abrirModal('Erro', '<p>Selecione um item e quantidade válida.</p><button class="btn" onclick="fecharModal()">OK</button>');
+                        return;
+                    }
+                    
+                    await movimentarEstoqueSaida(osId, itemId, itemNome, quantidade);
+                    // O onSnapshot abaixo atualizará a lista
+                });
+                
+                // Form 2: Retirar Item (Entrada)
+                document.getElementById('form-retirar-item').addEventListener('submit', async (e) => {
+                    e.preventDefault();
+                    const nome = document.getElementById('item-retirado-nome').value;
+                    const tipo = document.getElementById('item-retirado-tipo').value;
+                    const condicao = document.getElementById('item-retirado-condicao').value;
+                    
+                    await movimentarEstoqueEntrada(osId, nome, tipo, condicao);
+                    // O onSnapshot abaixo atualizará a lista
+                });
+            }
+
+            // Carrega as listas (em tempo real)
+            carregarSublistaOS(osId, 'itensUsados', 'lista-itens-usados');
+            carregarSublistaOS(osId, 'itensRetirados', 'lista-itens-retirados');
+        }
+
+        /**
+         * Carrega as sub-listas de itens (Usados e Retirados)
+         */
+        function carregarSublistaOS(osId, subcolecao, tbodyId) {
+            const tbody = document.getElementById(tbodyId);
+            if (!tbody) return;
+
+            const unsub = db.collection('ordensDeServico').doc(osId).collection(subcolecao).onSnapshot(
+                (snapshot) => {
+                    if (snapshot.empty) {
+                        tbody.innerHTML = `<tr><td colspan="2">Nenhum item.</td></tr>`;
+                        return;
+                    }
+                    let html = '';
+                    snapshot.forEach(doc => {
+                        const item = doc.data();
+                        if (subcolecao === 'itensUsados') {
+                            html += `<tr><td>${item.nome}</td><td>${item.quantidade}</td></tr>`;
+                        } else {
+                            html += `<tr><td>${item.nome}</td><td>${item.condicao}</td></tr>`;
+                        }
+                    });
+                    tbody.innerHTML = html;
+                },
+                (error) => {
+                    console.error(`Erro ao carregar ${subcolecao}: `, error);
+                }
+            );
+            activeListeners.push(unsub); // (CORREÇÃO) Adiciona listener à lista de limpeza
+        }
+
+        /**
+         * (Transação) Remove um item do estoque e registra na OS e nos Logs
+         */
+        async function movimentarEstoqueSaida(osId, itemId, itemNome, quantidade) {
+            const itemRef = db.collection('equipamentos').doc(itemId);
+            const osRef = db.collection('ordensDeServico').doc(osId);
+            const logRef = db.collection('movimentacoes').doc(); // Novo log
+
+            try {
+                await db.runTransaction(async (transaction) => {
+                    const itemDoc = await transaction.get(itemRef);
+                    if (!itemDoc.exists) {
+                        throw "Item do estoque não encontrado!";
+                    }
+
+                    const estoqueAtual = itemDoc.data().quantidade;
+                    if (estoqueAtual < quantidade) {
+                        throw `Estoque insuficiente. Disponível: ${estoqueAtual}`;
+                    }
+
+                    const novoEstoque = estoqueAtual - quantidade;
+                    
+                    // 1. Atualiza o estoque
+                    transaction.update(itemRef, { quantidade: novoEstoque });
+
+                    // 2. Adiciona o item à subcoleção da OS
+                    transaction.set(osRef.collection('itensUsados').doc(), {
+                        nome: itemNome,
+                        quantidade: quantidade,
+                        data: firebase.firestore.FieldValue.serverTimestamp()
+                    });
+
+                    // 3. Cria um Log de Movimentação (Saída)
+                    transaction.set(logRef, {
+                        tipo: 'Saída',
+                        itemNome: itemNome,
+                        itemId: itemId,
+                        quantidade: quantidade,
+                        osId: osId,
+                        tecnicoEmail: auth.currentUser.email,
+                        data: firebase.firestore.FieldValue.serverTimestamp()
+                    });
+                });
+                
+                // Limpa o formulário
+                document.getElementById('item-estoque').value = '';
+                document.getElementById('item-quantidade').value = '1';
+                // (CORREÇÃO) Recarrega a lista de opções do select para refletir o novo estoque
+                renderizarDetalheOS(osId);
+
+
+            } catch (error) {
+                console.error("Erro na transação de SAÍDA: ", error);
+                abrirModal('Erro na Transação', `<p>${error}</p><button class="btn" onclick="fecharModal()">OK</button>`);
+            }
+        }
+
+        /**
+         * (Transação) Adiciona um item (se "Bom") ao estoque e registra na OS e nos Logs
+         */
+        async function movimentarEstoqueEntrada(osId, nome, tipo, condicao) {
+            const osRef = db.collection('ordensDeServico').doc(osId);
+            const logRef = db.collection('movimentacoes').doc(); // Novo log
+
+            try {
+                await db.runTransaction(async (transaction) => {
+                    
+                    // 1. Adiciona o item à subcoleção da OS
+                    transaction.set(osRef.collection('itensRetirados').doc(), {
+                        nome: nome,
+                        tipo: tipo,
+                        condicao: condicao,
+                        data: firebase.firestore.FieldValue.serverTimestamp()
+                    });
+
+                    // 2. Cria um Log de Movimentação (Entrada)
+                    transaction.set(logRef, {
+                        tipo: 'Entrada',
+                        itemNome: nome,
+                        tipoItem: tipo,
+                        condicao: condicao,
+                        osId: osId,
+                        tecnicoEmail: auth.currentUser.email,
+                        data: firebase.firestore.FieldValue.serverTimestamp()
+                    });
+
+                    // 3. (Condicional) Se estiver "Bom", devolve ao estoque
+                    if (condicao === 'Bom') {
+                        // Procura por um item EXATO (nome e tipo) no estoque
+                        const query = db.collection('equipamentos')
+                                        .where('nome', '==', nome)
+                                        .where('tipo', '==', tipo);
+                        
+                        const snapshot = await transaction.get(query); // Precisa ser 'get' dentro da transação
+
+                        if (snapshot.empty) {
+                            // Item não existe? Cria um novo (com valor 0, admin ajusta depois)
+                            const novoItemRef = db.collection('equipamentos').doc();
+                            transaction.set(novoItemRef, {
+                                nome: nome,
+                                tipo: tipo,
+                                quantidade: 1,
+                                valorUnitario: 0, // Admin deve ajustar o valor
+                                serial: 'N/A (Retornado)'
+                            });
+                        } else {
+                            // Item existe? Incrementa a quantidade
+                            const itemDoc = snapshot.docs[0];
+                            const itemRef = itemDoc.ref;
+                            const novaQuantidade = itemDoc.data().quantidade + 1;
+                            transaction.update(itemRef, { quantidade: novaQuantidade });
+                        }
+                    }
+                });
+
+                // Limpa o formulário
+                document.getElementById('form-retirar-item').reset();
+
+            } catch (error) {
+                console.error("Erro na transação de ENTRADA: ", error);
+                abrirModal('Erro na Transação', `<p>${error}</p><button class="btn" onclick="fecharModal()">OK</button>`);
+            }
+        }
+
+        // --- Fim: Módulo de Ordens de Serviço ---
+
+
+        // --- Início: Módulo de Relatórios (Passo 5 - MODIFICADO) ---
+
+        /**
+         * Renderiza a tela de Relatório de Movimentações
+         */
+        function renderizarRelatoriosScreen() {
+            limparListenersEGraficos(); // (CORREÇÃO) Usa a nova função
+            const appContent = document.getElementById('app-content');
+            appContent.innerHTML = `
+                <div class="page-header">
+                    <h2>Relatório de Movimentações</h2>
+                </div>
+                
+                <div class="relatorio-filtros">
+                    <div class="form-group">
+                        <label for="filtro-data-inicio">Data Início</label>
+                        <input type="date" id="filtro-data-inicio">
+                    </div>
+                    <div class="form-group">
+                        <label for="filtro-data-fim">Data Fim</label>
+                        <input type="date" id="filtro-data-fim">
+                    </div>
+                    <button id="btn-filtrar-relatorio" class="btn">Filtrar Período</button>
+                    <div class="form-group">
+                        <label for="filtro-mes">Filtrar por Mês</label>
+                        <input type="month" id="filtro-mes">
+                    </div>
+                    <button id="btn-relatorio-hoje" class="btn-novo">Relatório de Hoje</button>
+                </div>
+
+                <div class="table-container">
+                    <table class="responsive-table">
+                        <thead>
+                            <tr>
+                                <th>Data</th>
+                                <th>Tipo</th>
+                                <th>Item</th>
+                                <th>Qtd./Cond.</th>
+                                <th>Técnico</th>
+                                <th>OS ID</th>
+                            </tr>
+                        </thead>
+                        <tbody id="relatorio-lista-tbody">
+                            <tr><td colspan="6">Carregando movimentações...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            `;
+
+            // Carrega a lista inicial (sem filtros)
+            carregarListaMovimentacoes();
+
+            // Adiciona listener ao botão de filtro por período
+            document.getElementById('btn-filtrar-relatorio').addEventListener('click', () => {
+                const inicio = document.getElementById('filtro-data-inicio').value;
+                const fim = document.getElementById('filtro-data-fim').value;
+                document.getElementById('filtro-mes').value = ''; // Limpa o filtro de mês
+                carregarListaMovimentacoes(inicio, fim);
+            });
+
+            // (NOVO) Adiciona listener ao botão de Relatório de Hoje
+            document.getElementById('btn-relatorio-hoje').addEventListener('click', () => {
+                const hoje = new Date().toISOString().split('T')[0];
+                document.getElementById('filtro-data-inicio').value = hoje;
+                document.getElementById('filtro-data-fim').value = hoje;
+                document.getElementById('filtro-mes').value = ''; // Limpa o filtro de mês
+                carregarListaMovimentacoes(hoje, hoje);
+            });
+
+            // (NOVO) Adiciona listener ao filtro de Mês
+            document.getElementById('filtro-mes').addEventListener('change', (e) => {
+                const mesSelecionado = e.target.value; // Formato "YYYY-MM"
+                if (!mesSelecionado) {
+                    carregarListaMovimentacoes(); // Limpa filtros se o mês for apagado
+                    return;
+                }
+
+                const [ano, mes] = mesSelecionado.split('-');
+                const dataInicio = `${ano}-${mes}-01`;
+                
+                // Calcula o último dia do mês
+                const ultimoDia = new Date(ano, parseInt(mes, 10), 0).getDate();
+                const dataFim = `${ano}-${mes}-${ultimoDia}`;
+
+                // Atualiza os campos de data
+                document.getElementById('filtro-data-inicio').value = dataInicio;
+                document.getElementById('filtro-data-fim').value = dataFim;
+                
+                // Executa o filtro
+                carregarListaMovimentacoes(dataInicio, dataFim);
+            });
+        }
+
+        /**
+         * Busca e exibe a lista de movimentações do Firestore, com filtros opcionais.
+         */
+        async function carregarListaMovimentacoes(dataInicio = null, dataFim = null) {
+            const tbody = document.getElementById('relatorio-lista-tbody');
+            if (!tbody) return;
+            tbody.innerHTML = '<tr><td colspan="6">Buscando dados...</td></tr>';
+
+            try {
+                // Cria a query base
+                let query = db.collection('movimentacoes');
+
+                // Adiciona filtros de data, se existirem
+                if (dataInicio) {
+                    query = query.where('data', '>=', new Date(dataInicio + 'T00:00:00'));
+                }
+                if (dataFim) {
+                    let fimDate = new Date(dataFim + 'T00:00:00');
+                    fimDate.setDate(fimDate.getDate() + 1); // Pega até o fim do dia
+                    query = query.where('data', '<=', fimDate);
+                }
+
+                // (Evita erro de índice no Firestore)
+                // query = query.orderBy('data', 'desc'); 
+                // Evitamos o orderBy() que exige índices. Vamos ordenar no JS.
+
+                const snapshot = await query.get();
+
+                if (snapshot.empty) {
+                    tbody.innerHTML = '<tr><td colspan="6">Nenhuma movimentação encontrada para este período.</td></tr>';
+                    return;
+                }
+
+                // Ordenação no JavaScript (mais recente primeiro)
+                const movimentacoes = snapshot.docs
+                    .map(doc => doc.data())
+                    .sort((a, b) => (b.data && a.data) ? b.data.toMillis() - a.data.toMillis() : 0); // Adiciona verificação
+
+                let html = '';
+                movimentacoes.forEach(m => {
+                    const data = m.data?.toDate ? m.data.toDate().toLocaleString('pt-BR') : 'N/D';
+                    html += `
+                        <tr>
+                            <td>${data}</td>
+                            <td>${m.tipo || ''}</td>
+                            <td>${m.itemNome || ''}</td>
+                            <td>${m.tipo === 'Saída' ? m.quantidade : m.condicao}</td>
+                            <td>${m.tecnicoEmail || ''}</td>
+                            <td>${m.osId ? m.osId.substring(0, 6) + '...' : 'N/A'}</td>
+                        </tr>
+                    `;
+                });
+                tbody.innerHTML = html;
+
+            } catch (error) {
+                console.error("Erro ao buscar movimentações:", error);
+                tbody.innerHTML = '<tr><td colspan="6">Erro ao carregar relatório.</td></tr>';
+            }
+        }
+
+
+        // --- Fim: Módulo de Relatórios ---
+
+
+        // --- Início: Módulo de Usuários (Passo 6) ---
+
+        /**
+         * Renderiza a tela de Gestão de Usuários (Apenas Admin)
+         */
+        function renderizarUsuariosScreen() {
+            limparListenersEGraficos(); // (CORREÇÃO) Usa a nova função
+            const appContent = document.getElementById('app-content');
+            
+            appContent.innerHTML = `
+                <div class="page-header">
+                    <h2>Gestão de Usuários</h2>
+                </div>
+                <div class="table-container">
+                    <table class="responsive-table">
+                        <thead>
+                            <tr>
+                                <th>Email</th>
+                                <th>Perfil Atual</th>
+                                <th>Mudar Perfil</th>
+                            </tr>
+                        </thead>
+                        <tbody id="usuarios-lista-tbody">
+                            <tr><td colspan="3">Carregando usuários...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            `;
+            
+            carregarListaUsuarios();
+        }
+
+        /**
+         * Carrega a lista de usuários do Firestore (coleção 'usuarios')
+         */
+        function carregarListaUsuarios() {
+            const tbody = document.getElementById('usuarios-lista-tbody');
+            if (!tbody) return;
+
+            const unsub = db.collection('usuarios').onSnapshot(
+                (snapshot) => {
+                    if (snapshot.empty) {
+                        tbody.innerHTML = '<tr><td colspan="3">Nenhum usuário cadastrado.</td></tr>';
+                        return;
+                    }
+                    let html = '';
+                    snapshot.forEach(doc => {
+                        const user = doc.data();
+                        const uid = doc.id;
+                        // Não permite mudar o perfil do próprio usuário (para evitar se trancar)
+                        const isCurrentUser = (auth.currentUser.uid === uid);
+                        
+                        html += `
+                            <tr>
+                                <td>${user.email || ''}</td>
+                                <td><strong>${user.perfil || 'N/D'}</strong></td>
+                                <td>
+                                    <select data-uid="${uid}" class="select-perfil" ${isCurrentUser ? 'disabled' : ''}>
+                                        <option value="tecnico" ${user.perfil === 'tecnico' ? 'selected' : ''}>Técnico</option>
+                                        <option value="leitor" ${user.perfil === 'leitor' ? 'selected' : ''}>Leitor</option>
+                                        <option value="admin" ${user.perfil === 'admin' ? 'selected' : ''}>Admin</option>
+                                    </select>
+                                </td>
+                            </tr>
+                        `;
+                    });
+                    tbody.innerHTML = html;
+                    adicionarListenerMudancaPerfil();
+                },
+                (error) => {
+                    console.error("Erro ao buscar usuários: ", error);
+                    tbody.innerHTML = '<tr><td colspan="3">Erro ao carregar usuários.</td></tr>';
+                }
+            );
+            activeListeners.push(unsub); // (CORREÇÃO) Adiciona listener à lista de limpeza
+        }
+
+        /**
+         * Adiciona listener aos <select> de mudança de perfil
+         */
+        function adicionarListenerMudancaPerfil() {
+            document.querySelectorAll('.select-perfil').forEach(select => {
+                select.addEventListener('change', async (e) => {
+                    const uid = e.target.getAttribute('data-uid');
+                    const novoPerfil = e.target.value;
+                    
+                    if (!uid) return;
+
+                    // Confirmação (customizada)
+                    abrirModal('Mudar Perfil', `
+                        <p>Tem certeza que deseja alterar o perfil deste usuário para <strong>${novoPerfil}</strong>?</p>
+                        <div class="form-group" style="margin-top: 20px; display: flex; justify-content: flex-end; gap: 10px;">
+                            <button class="btn" id="btn-cancelar-perfil">Cancelar</button>
+                            <button class="btn-novo" id="btn-confirmar-perfil">Confirmar</button>
+                        </div>
+                    `);
+
+                    document.getElementById('btn-confirmar-perfil').onclick = async () => {
+                        try {
+                            await db.collection('usuarios').doc(uid).update({
+                                perfil: novoPerfil
+                            });
+                            fecharModal();
+                        } catch (error) {
+                            console.error("Erro ao mudar perfil: ", error);
+                            fecharModal(); // Fecha mesmo se der erro
+                            renderizarUsuariosScreen(); // Recarrega a tela
+                        }
+                    };
+                    document.getElementById('btn-cancelar-perfil').onclick = () => {
+                        fecharModal();
+                        renderizarUsuariosScreen(); // Recarrega para resetar o select
+                    };
+                });
+            });
+        }
+
+
+        // --- Fim: Módulo de Usuários ---
+
+
+        // --- Início: main.js (Roteador e Dashboard) ---
+        
+        /**
+         * Ponto de entrada da aplicação.
+         * Roda quando o HTML está pronto.
+         */
+        document.addEventListener('DOMContentLoaded', () => {
+            
+            const themeToggle = document.getElementById('theme-toggle');
+            const appContent = document.getElementById('app-content');
+            const mainNav = document.getElementById('main-nav');
+            const btnLogout = document.getElementById('btn-logout');
+
+            // --- Lógica do Tema (Claro/Escuro) ---
+            function aplicarTema(tema) {
+                if (tema === 'dark') {
+                    document.documentElement.setAttribute('data-theme', 'dark');
+                    themeToggle.textContent = 'Tema Claro ☀️';
+                } else {
+                    document.documentElement.setAttribute('data-theme', 'light');
+                    themeToggle.textContent = 'Tema Escuro 🌙';
+                }
+            }
+            const temaSalvo = localStorage.getItem('theme') || 'light';
+            aplicarTema(temaSalvo);
+            themeToggle.addEventListener('click', () => {
+                let temaAtual = document.documentElement.getAttribute('data-theme');
+                let novoTema = temaAtual === 'light' ? 'dark' : 'light';
+                localStorage.setItem('theme', novoTema);
+                aplicarTema(novoTema);
+            });
+            
+            // --- Roteador Principal (Baseado na Autenticação) ---
+            auth.onAuthStateChanged(async (user) => {
+                limparListenersEGraficos(); // (CORREÇÃO) Limpa sempre que o estado de auth muda
+
+                if (user) {
+                    // 1. Usuário está LOGADO
+                    
+                    // (Passo 6) Busca o perfil do usuário no Firestore
+                    try {
+                        const userDoc = await db.collection('usuarios').doc(user.uid).get();
+                        if (userDoc.exists) {
+                            currentUserProfile = userDoc.data().perfil;
+                        } else {
+                            // Caso raro: usuário existe no Auth mas não no Firestore
+                            console.warn("Usuário sem perfil no Firestore. Fazendo logout.");
+                            await handleLogout();
+                            return;
+                        }
+                    } catch (error) {
+                        console.error("Erro ao buscar perfil do usuário:", error);
+                        appContent.innerHTML = '<h2>Erro ao carregar perfil. Tente recarregar.</h2>';
+                        return;
+                    }
+
+                    // 2. Mostra a navegação principal e esconde o login
+                    mainNav.classList.remove('hidden');
+                    
+                    // (Passo 6) Controle de Acesso do Menu
+                    controlarAcessoMenu();
+                    
+                    // 3. Renderiza a aplicação principal (o Dashboard)
+                    renderizarDashboard(user);
+
+                    // 4. Adiciona os listeners de navegação
+                    adicionarListenersNavegacao(user);
+
+                    // 5. Listener de Logout
+                    btnLogout.onclick = async () => {
+                        await handleLogout();
+                    };
+
+                } else {
+                    // 2. Usuário está DESLOGADO
+                    currentUserProfile = null;
+                    // Esconde a navegação
+                    mainNav.classList.add('hidden');
+                    // Mostra a tela de Login/Registro
+                    renderizarAuthScreen(appContent);
+                }
+            });
+        });
+
+        /**
+         * (Passo 6) Esconde/Mostra links do menu baseados no perfil
+         */
+        function controlarAcessoMenu() {
+            const navEstoque = document.getElementById('nav-estoque');
+            // const navClientes = document.getElementById('nav-clientes'); // REMOVIDO
+            const navOS = document.getElementById('nav-os');
+            const navRelatorios = document.getElementById('nav-relatorios');
+            const navUsuarios = document.getElementById('nav-usuarios');
+
+            // Default: esconde tudo (exceto dashboard)
+            [navEstoque, navOS, navRelatorios, navUsuarios].forEach(el => el.style.display = 'none'); // navClientes removido
+
+            // Libera conforme o perfil
+            if (currentUserProfile === 'admin') {
+                [navEstoque, navOS, navRelatorios, navUsuarios].forEach(el => el.style.display = 'list-item'); // navClientes removido
+            } else if (currentUserProfile === 'tecnico') {
+                [navOS].forEach(el => el.style.display = 'list-item');
+            } else if (currentUserProfile === 'leitor') {
+                [navRelatorios].forEach(el => el.style.display = 'list-item');
+            }
+        }
+
+        /**
+         * Adiciona os "ouvintes" de clique aos links do menu
+         * @param {object} user - O objeto do usuário vindo do Firebase Auth.
+         */
+        function adicionarListenersNavegacao(user) {
+            // Link do Dashboard
+            document.getElementById('nav-dashboard').addEventListener('click', (e) => {
+                e.preventDefault(); 
+                renderizarDashboard(user);
+            });
+
+            // Link do Estoque
+            document.getElementById('nav-estoque').addEventListener('click', (e) => {
+                e.preventDefault();
+                if (currentUserProfile === 'admin') renderizarEstoqueScreen();
+            });
+
+            // Link de Clientes
+            // REMOVIDO
+
+            // Link de OS
+            document.getElementById('nav-os').addEventListener('click', (e) => {
+                e.preventDefault();
+                if (currentUserProfile === 'admin' || currentUserProfile === 'tecnico') renderizarOsScreen();
+            });
+
+            // Link de Relatórios
+            document.getElementById('nav-relatorios').addEventListener('click', (e) => {
+                e.preventDefault();
+                if (currentUserProfile === 'admin' || currentUserProfile === 'leitor') renderizarRelatoriosScreen();
+            });
+            
+            // Link de Usuários
+            document.getElementById('nav-usuarios').addEventListener('click', (e) => {
+                e.preventDefault();
+                if (currentUserProfile === 'admin') renderizarUsuariosScreen();
+            });
+        }
+
+
+        /**
+         * Renderiza o Dashboard inicial (tela principal após o login).
+         * (MODIFICADO - Passo 5)
+         * @param {object} user - O objeto do usuário vindo do Firebase Auth.
+         */
+        function renderizarDashboard(user) {
+            limparListenersEGraficos(); // (CORREÇÃO) Limpa antes de renderizar
+            const appContent = document.getElementById('app-content');
+            
+            appContent.innerHTML = `
+                <div class="page-header">
+                    <h2>Dashboard</h2>
+                    <p>Bem-vindo(a), <strong>${user.email}</strong>! (Perfil: ${currentUserProfile})</p>
+                </div>
+                
+                <!-- Cards de Estatísticas -->
+                <div class="dashboard-grid">
+                    <div class="stat-card" id="card-valor-total">
+                        <h3>Valor Total em Estoque</h3>
+                        <p>R$ 0,00</p>
+                    </div>
+                    <div class="stat-card" id="card-total-itens">
+                        <h3>Itens Totais em Estoque</h3>
+                        <p>0</p>
+                    </div>
+                    <div class="stat-card" id="card-os-abertas">
+                        <h3>OS Abertas</h3>
+                        <p>0</p>
+                    </div>
+                </div>
+
+                <!-- Gráficos -->
+                <div class="charts-grid">
+                    <div class="chart-container">
+                        <h3>Status das Ordens de Serviço</h3>
+                        <!-- (CORREÇÃO) Adiciona o .chart-wrapper -->
+                        <div class="chart-wrapper">
+                            <canvas id="graficoOsStatus"></canvas>
+                        </div>
+                    </div>
+                    <div class="chart-container">
+                        <h3>Estoque por Tipo</h3>
+                        <!-- (CORREÇÃO) Adiciona o .chart-wrapper -->
+                        <div class="chart-wrapper">
+                            <canvas id="graficoEstoqueTipo"></canvas>
+                        </div>
+                    </div>
+                </div>
+            `;
+            
+            // Inicia os listeners em tempo real para o dashboard
+            carregarMetricasDashboard();
+            carregarGraficosDashboard();
+        }
+
+        /**
+         * (Passo 5)
+         * Ouve em tempo real as coleções para atualizar os cards do dashboard.
+         */
+        function carregarMetricasDashboard() {
+            // Card: Valor e Total de Itens
+            const unsubEstoque = db.collection('equipamentos').onSnapshot( // (CORREÇÃO) Salva o listener
+                (snapshot) => {
+                    let valorTotal = 0;
+                    let totalItens = 0;
+                    snapshot.forEach(doc => {
+                        const item = doc.data();
+                        const valor = parseFloat(item.valorUnitario) || 0;
+                        const qtd = parseInt(item.quantidade, 10) || 0;
+                        valorTotal += (valor * qtd);
+                        totalItens += qtd;
+                    });
+                    
+                    const cardValor = document.getElementById('card-valor-total');
+                    const cardItens = document.getElementById('card-total-itens');
+                    if(cardValor) cardValor.querySelector('p').textContent = `R$ ${valorTotal.toFixed(2)}`;
+                    if(cardItens) cardItens.querySelector('p').textContent = totalItens;
+                }, (error) => console.error("Erro ao buscar métricas de estoque:", error)
+            );
+            activeListeners.push(unsubEstoque); // (CORREÇÃO) Adiciona à lista para limpeza
+
+            // Card: OS Abertas
+            const unsubOS = db.collection('ordensDeServico').where('status', '==', 'Aberta').onSnapshot( // (CORREÇÃO) Salva o listener
+                (snapshot) => {
+                    const osAbertas = snapshot.size;
+                    const cardOs = document.getElementById('card-os-abertas');
+                    if(cardOs) cardOs.querySelector('p').textContent = osAbertas;
+                }, (error) => console.error("Erro ao buscar métricas de OS:", error)
+            );
+            activeListeners.push(unsubOS); // (CORREÇÃO) Adiciona à lista para limpeza
+        }
+
+        /**
+         * (Passo 5)
+         * Ouve em tempo real as coleções para atualizar os gráficos do dashboard.
+         */
+        function carregarGraficosDashboard() {
+            // Gráfico 1: Status das OS (Doughnut)
+            const unsubGraficoOS = db.collection('ordensDeServico').onSnapshot( // (CORREÇÃO) Salva o listener
+                (snapshot) => {
+                    const statusCounts = { 'Aberta': 0, 'Em Andamento': 0, 'Concluída': 0, 'Cancelada': 0 };
+                    snapshot.forEach(doc => {
+                        const status = doc.data().status;
+                        if(statusCounts.hasOwnProperty(status)) {
+                            statusCounts[status]++;
+                        }
+                    });
+                    renderizarGraficoOsStatus(statusCounts);
+                }, (error) => console.error("Erro ao buscar dados do gráfico de OS:", error)
+            );
+            activeListeners.push(unsubGraficoOS); // (CORREÇÃO) Adiciona à lista para limpeza
+
+            // Gráfico 2: Estoque por Tipo (Pie)
+            const unsubGraficoEstoque = db.collection('equipamentos').onSnapshot( // (CORREÇÃO) Salva o listener
+                (snapshot) => {
+                    const tipoCounts = {}; // Ex: { 'ONT': 50, 'Roteador': 30 }
+                    snapshot.forEach(doc => {
+                        const item = doc.data();
+                        const tipo = item.tipo || 'Outro';
+                        const qtd = parseInt(item.quantidade, 10) || 0;
+                        if (!tipoCounts[tipo]) {
+                            tipoCounts[tipo] = 0;
+                        }
+                        tipoCounts[tipo] += qtd;
+                    });
+                    renderizarGraficoEstoqueTipo(tipoCounts);
+                }, (error) => console.error("Erro ao buscar dados do gráfico de Estoque:", error)
+            );
+            activeListeners.push(unsubGraficoEstoque); // (CORREÇÃO) Adiciona à lista para limpeza
+        }
+
+        /**
+         * (Passo 5)
+         * Renderiza/Atualiza o gráfico de Status de OS.
+         */
+        function renderizarGraficoOsStatus(data) {
+            const ctx = document.getElementById('graficoOsStatus')?.getContext('2d');
+            if (!ctx) return; // Sai se o canvas não estiver na tela
+
+            // Destrói o gráfico antigo antes de desenhar um novo
+            if (activeCharts['osStatus']) {
+                activeCharts['osStatus'].destroy();
+            }
+
+            activeCharts['osStatus'] = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: Object.keys(data),
+                    datasets: [{
+                        label: 'Status das OS',
+                        data: Object.values(data),
+                        backgroundColor: [
+                            '#007bff', // Aberta
+                            '#ffc107', // Em Andamento
+                            '#28a745', // Concluída
+                            '#dc3545'  // Cancelada
+                        ],
+                    }]
+                },
+                options: { responsive: true, maintainAspectRatio: false } // Agora funciona por causa do wrapper
+            });
+        }
+
+        /**
+         * (Passo 5)
+         * Renderiza/Atualiza o gráfico de Estoque por Tipo.
+         */
+        function renderizarGraficoEstoqueTipo(data) {
+            const ctx = document.getElementById('graficoEstoqueTipo')?.getContext('2d');
+            if (!ctx) return; // Sai se o canvas não estiver na tela
+
+            if (activeCharts['estoqueTipo']) {
+                activeCharts['estoqueTipo'].destroy();
+            }
+
+            activeCharts['estoqueTipo'] = new Chart(ctx, {
+                type: 'pie',
+                data: {
+                    labels: Object.keys(data),
+                    datasets: [{
+                        label: 'Qtd. por Tipo',
+                        data: Object.values(data),
+                        backgroundColor: [ // Cores variadas
+                            '#007bff', '#28a745', '#ffc107', '#17a2b8', '#6f42c1', '#dc3545'
+                        ],
+                    }]
+                },
+                options: { responsive: true, maintainAspectRatio: false } // Agora funciona por causa do wrapper
+            });
+        }
+
+
+        // --- Fim: main.js ---
+    </script>
+
+</body>
+</html>
+
